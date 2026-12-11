@@ -1,0 +1,21 @@
+{
+  "name": "ledgerly-vuln-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Intentionally vulnerable multi-tenant invoicing API for authentication and authorization testing practice. Local use only.",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "start:fixed": "node src/index.js --fixed",
+    "poc": "node exploits/poc.js",
+    "poc:fixed": "node exploits/poc.js --fixed",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "5.2.1"
+  }
+}
