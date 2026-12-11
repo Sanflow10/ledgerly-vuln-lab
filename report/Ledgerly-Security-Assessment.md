@@ -21,16 +21,15 @@ date: "11 December 2026"
 
 Ledgerly's API lets any person on the internet act as any user of any customer
 organization. Seven issues were found in the code that signs users in, keeps
-them signed in and decides what they may see. The two rated **Critical** each,
+them signed in and decides what they may see. The three rated **Critical** each,
 alone, give an outside attacker full control of any customer account without a
 password and without any action from the victim.
 
 | Severity | Count | Findings |
 |---|---|---|
-| Critical | 2 | F-01, F-04 |
-| High | 3 | F-02, F-03, F-06 |
-| Medium | 1 | F-05 |
-| Low | 1 | F-07 |
+| Critical | 3 | F-01, F-04, F-06 |
+| High | 2 | F-02, F-03 |
+| Medium | 2 | F-05, F-07 |
 
 **What an attacker can do today**
 
@@ -91,11 +90,11 @@ stated in the finding.
 |---|---|---|---|---|
 | F-01 | Unsigned session token accepted and its claims trusted | Critical | 9.8 | API2 Broken Authentication, CWE-347 |
 | F-04 | Predictable password reset token | Critical | 9.1 | API2 Broken Authentication, CWE-640 |
-| F-06 | Staging tokens accepted by production | High | 9.1 | API8 Security Misconfiguration, CWE-1188 |
+| F-06 | Staging tokens accepted by production | Critical | 9.1 | API8 Security Misconfiguration, CWE-1188 |
 | F-02 | Missing authorization on role change | High | 8.3 | API5 Broken Function Level Authorization, CWE-862 |
 | F-03 | Cross-tenant invoice access by id (IDOR) | High | 6.5 | API1 Broken Object Level Authorization, CWE-639 |
 | F-05 | Report cache served before the access check | Medium | 5.3 | API1 Broken Object Level Authorization, CWE-863 |
-| F-07 | Account enumeration in login and password reset | Low | 5.3 | API2 Broken Authentication, CWE-204 |
+| F-07 | Account enumeration in login and password reset | Medium | 5.3 | API2 Broken Authentication, CWE-204 |
 
 **Attack chain.** F-07 confirms which email addresses are customers, and F-04
 then takes over any of them in one request. An attacker with a list of
@@ -198,7 +197,7 @@ after it. Rate limiting is still open (see section 6).
 
 ## F-06 Staging tokens accepted by production
 
-**Severity:** High | **CVSS:** 9.1 (AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N) | **Location:** `src/app.js` secret default, `src/tokens.js`
+**Severity:** Critical | **CVSS:** 9.1 (AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N) | **Location:** `src/app.js` secret default, `src/tokens.js`
 
 **Description.** When `TOKEN_SECRET` is not set, every environment falls back
 to the same hard-coded secret, `ledgerly-dev-secret`, and the verifier does not
@@ -216,11 +215,6 @@ production GET  /api/invoices with that token                   -> 200, 3 invoic
 **Impact.** Anyone who can reach staging can impersonate any production user.
 The secret is also in the source code, so anyone with read access to the
 repository can sign production tokens directly.
-
-**Rating note.** CVSS scores this 9.1 assuming staging is reachable from the
-internet, as it was during testing. Rated High rather than Critical because
-restricting staging network access removes the anonymous path, though the
-shared secret remains.
 
 **Recommendation.**
 
@@ -330,7 +324,7 @@ whether or not the cache is warm.
 
 ## F-07 Account enumeration in login and password reset
 
-**Severity:** Low | **CVSS:** 5.3 (AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N) | **Location:** `POST /api/login`, `POST /api/password-reset/request`
+**Severity:** Medium | **CVSS:** 5.3 (AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N) | **Location:** `POST /api/login`, `POST /api/password-reset/request`
 
 **Description.** Login says "no account with that email" or "wrong password",
 and the reset request returns `404` for unknown emails and `200` for real ones.
@@ -437,15 +431,16 @@ observed through the API; it was confirmed by reading the code.
 
 Esta avaliação de exemplo cobre a API do Ledgerly, um sistema fictício de
 faturas usado por várias empresas. Foram encontradas sete falhas em login,
-sessão e controle de acesso: duas críticas, três altas, uma média e uma baixa.
+sessão e controle de acesso: três críticas, duas altas e duas médias.
 
 As mais graves permitem que qualquer pessoa na internet entre como
 administrador de qualquer empresa cliente, seja forjando um token sem
 assinatura (F-01), seja calculando o código de redefinição de senha a partir do
-e-mail e do minuto atual (F-04). Também foi possível ler faturas de outras
-empresas trocando o número na URL (F-03), mudar papéis de usuários sem
-permissão (F-02), usar tokens de homologação em produção (F-06), ler relatórios
-de receita pelo cache (F-05) e descobrir quais e-mails têm conta (F-07).
+e-mail e do minuto atual (F-04), seja usando em produção um token emitido pela
+homologação (F-06). Também foi possível ler faturas de outras empresas trocando
+o número na URL (F-03), mudar papéis de usuários sem permissão (F-02), ler
+relatórios de receita pelo cache (F-05) e descobrir quais e-mails têm conta
+(F-07).
 
 Todas as correções foram aplicadas e retestadas em 11 de dezembro de 2026: os
 sete ataques são bloqueados no código corrigido, e o uso normal continua
