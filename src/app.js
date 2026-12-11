@@ -32,7 +32,7 @@ function createApp(opts = {}) {
   app.use(express.json({ limit: '10kb' }));
 
   const issueToken = (user) =>
-    tokens.sign({ sub: user.id, email: user.email, org: user.orgId, role: user.role, aud: env }, secret);
+    tokens.sign({ sub: user.id, email: user.email, org: user.orgId, role: user.role, aud: env, ver: user.tokenVersion || 0 }, secret);
 
   function requireAuth(req, res, next) {
     const match = /^Bearer (.+)$/.exec(req.get('authorization') || '');
@@ -47,6 +47,8 @@ function createApp(opts = {}) {
       // F-01 fix: the token only says who you are; org and role come from the server.
       const user = store.users.get(claims.sub);
       if (!user) return res.status(401).json({ error: 'invalid token' });
+      // F-04 fix: a password reset ends every session that was open before it.
+      if ((claims.ver || 0) !== (user.tokenVersion || 0)) return res.status(401).json({ error: 'session ended, please log in again' });
       req.user = { id: user.id, email: user.email, orgId: user.orgId, role: user.role };
     } else {
       // F-01: identity, tenant and role are copied straight from the token.

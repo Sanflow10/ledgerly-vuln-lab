@@ -190,8 +190,11 @@ out.
 - Revoke existing sessions after a password change, and rate limit the endpoint.
 
 **Fix applied.** Random 256-bit token, stored as SHA-256, 15-minute expiry,
-single use. Retest: computed token returns `400`; the emailed token works once
-and is rejected the second time.
+single use. A password reset now ends every session opened before it: each
+token carries the account's session version, which goes up on every password
+change. Retest: computed token returns `400`; the emailed token works once
+and is rejected the second time; a token issued before the reset returns `401`
+after it. Rate limiting is still open (see section 6).
 
 ## F-06 Staging tokens accepted by production
 
@@ -366,15 +369,16 @@ exploit scripts.
 
 Regression checks confirmed that admins can still manage their own
 organization, the emailed reset token works exactly once and expires after 15
-minutes, role changes apply to existing sessions, and correctly signed tokens
+minutes, a reset ends sessions opened before it, role changes apply to existing
+sessions, and correctly signed tokens
 are still rejected when expired, missing an expiry, issued for another
 environment, labeled with another algorithm, edited, malformed or issued for a
 user who does not exist.
 
 The test suite was itself checked. A script (`npm run mutants`) removes each of
-the 19 security checks added by the fixes, one at a time, and runs the tests
+the 21 security checks added by the fixes, one at a time, and runs the tests
 again. Every removal makes at least one test fail. A passing retest therefore
-means each of those 19 checks is in place. The list of checks is in
+means each of those 21 checks is in place. The list of checks is in
 Appendix B.
 
 # 6. Recommendations beyond the findings
@@ -383,8 +387,8 @@ Appendix B.
   a user of another tenant, one anonymous. The exploit suite delivered with
   this report is a starting point.
 - Add rate limiting and lockout alerts on login and reset.
-- Shorten session lifetime and add server-side revocation for logout and
-  password change.
+- Shorten session lifetime and add server-side revocation for logout. A
+  password reset already ends older sessions.
 - Review any other place where an internal shortcut (such as `alg: none`)
   was added for convenience.
 
@@ -392,7 +396,7 @@ Appendix B.
 
 ```bash
 npm install
-npm test            # 21 tests, all exploits proven and all fixes verified
+npm test            # 22 tests, all exploits proven and all fixes verified
 npm run mutants     # removes each fix check in turn; a test must fail each time
 npm run poc         # evidence against the original build
 npm run poc:fixed   # same exploits against the fixed build
@@ -416,6 +420,8 @@ npm run poc:fixed   # same exploits against the fixed build
 | F-04 | Reset token is random | Test fails |
 | F-04 | Reset token works only once | Test fails |
 | F-04 | Reset token expires after 15 minutes | Test fails |
+| F-04 | Password change raises the session version | Test fails |
+| F-04 | Sessions opened before a reset are refused | Test fails |
 | F-05 | Access is checked before the cache is read | Test fails |
 | F-06 | Audience must match the environment | Test fails |
 | F-06 | No shared default secret | Test fails |
@@ -441,5 +447,6 @@ de receita pelo cache (F-05) e descobrir quais e-mails têm conta (F-07).
 
 Todas as correções foram aplicadas e retestadas em 11 de dezembro de 2026: os
 sete ataques são bloqueados no código corrigido, e o uso normal continua
-funcionando. Os testes também foram conferidos: apagar qualquer uma das 19
+funcionando. Trocar a senha pelo reset agora também encerra as sessões abertas
+antes. Os testes também foram conferidos: apagar qualquer uma das 21
 checagens de segurança das correções faz algum teste falhar.

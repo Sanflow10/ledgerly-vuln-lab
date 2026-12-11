@@ -26,6 +26,10 @@ const MUTANTS = [
   { id: 'T7', finding: 'F-06', what: 'audience must match the environment', file: 'src/tokens.js',
     from: "if (payload.aud !== audience) throw new Error('wrong audience');", to: '' },
   // src/app.js, fixed-mode branches
+  { id: 'A0', finding: 'F-04', what: 'a password reset ends older sessions', file: 'src/app.js',
+    from: "if ((claims.ver || 0) !== (user.tokenVersion || 0)) return res.status(401).json({ error: 'session ended, please log in again' });", to: '' },
+  { id: 'S1', finding: 'F-04', what: 'password change bumps the session version', file: 'src/store.js',
+    from: 'user.tokenVersion = (user.tokenVersion || 0) + 1;', to: '' },
   { id: 'A1', finding: 'F-06', what: 'no shared default secret', file: 'src/app.js',
     from: "(FIXED ? crypto.randomBytes(32).toString('hex') : LEGACY_DEFAULT_SECRET)", to: 'LEGACY_DEFAULT_SECRET' },
   { id: 'A2', finding: 'F-01', what: 'org and role are loaded from the store', file: 'src/app.js',

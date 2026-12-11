@@ -54,6 +54,24 @@ test('fixed build: password reset works once, through the emailed token', async 
   assert.equal((await api(prod, 'POST', '/api/password-reset/confirm', { body })).status, 400, 'token is single use');
 });
 
+test('fixed build: a password reset ends sessions opened before it', async (t) => {
+  const lab = await startLab('fixed');
+  t.after(() => lab.close());
+  const { prod, prodApp } = lab;
+  const me = (token) => api(prod, 'GET', '/api/me', { token }).then((r) => r.status);
+
+  const stolen = await login(prod, 'bob@acme.test', 'bob-Pass-2026');
+  assert.equal(await me(stolen), 200, 'control: the session works before the reset');
+
+  await api(prod, 'POST', '/api/password-reset/request', { body: { email: 'bob@acme.test' } });
+  const { token } = prodApp.locals.store.outbox.at(-1);
+  const r = await api(prod, 'POST', '/api/password-reset/confirm', { body: { token, newPassword: 'bob-New-Pass-2026' } });
+  assert.equal(r.status, 200);
+
+  assert.equal(await me(stolen), 401, 'a token issued before the reset no longer works');
+  assert.equal(await me(await login(prod, 'bob@acme.test', 'bob-New-Pass-2026')), 200, 'a new login works');
+});
+
 test('fixed build: password reset tokens expire after 15 minutes', async (t) => {
   const lab = await startLab('fixed');
   t.after(() => lab.close());

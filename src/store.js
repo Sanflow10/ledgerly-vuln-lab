@@ -42,6 +42,8 @@ function createStore() {
     },
     setPassword(user, password) {
       Object.assign(user, hashPassword(password));
+      // Bumped on every password change; the fixed build refuses tokens issued before it.
+      user.tokenVersion = (user.tokenVersion || 0) + 1;
     },
   };
 }
