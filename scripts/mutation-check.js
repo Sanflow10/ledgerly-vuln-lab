@@ -58,23 +58,54 @@ const MUTANTS = [
 
 const copy = (from, to) => fs.cpSync(from, to, { recursive: true, filter: (p) => !p.includes(`${path.sep}node_modules`) && !p.includes(`${path.sep}.git`) });
 
-let survivors = 0;
-for (const m of MUTANTS) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `ledgerly-${m.id}-`));
+// Copies the project to a fresh temp folder, applies an optional mutant and runs the tests.
+function runTests(mutant) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `ledgerly-${mutant ? mutant.id : 'control'}-`));
   try {
     copy(ROOT, dir);
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'), 'junction');
-    const file = path.join(dir, m.file);
-    const src = fs.readFileSync(file, 'utf8');
-    if (src.split(m.from).length !== 2) throw new Error(`${m.id}: pattern not found exactly once`);
-    fs.writeFileSync(file, src.replace(m.from, m.to));
+    if (mutant) {
+      const file = path.join(dir, mutant.file);
+      const src = fs.readFileSync(file, 'utf8');
+      const hits = src.split(mutant.from).length - 1;
+      if (hits !== 1) {
+        console.error(`${mutant.id}: the code to remove was found ${hits} times in ${mutant.file}, expected once. Update the mutant.`);
+        process.exit(2);
+      }
+      fs.writeFileSync(file, src.replace(mutant.from, mutant.to));
+    }
     const r = spawnSync(process.execPath, ['--test'], { cwd: dir, encoding: 'utf8' });
-    const killed = r.status !== 0;
-    if (!killed) survivors++;
-    console.log(`${killed ? 'killed  ' : 'SURVIVED'} ${m.id.padEnd(4)} ${m.finding}  ${m.what}`);
+    const out = `${r.stdout}\n${r.stderr}`;
+    const num = (label) => Number((new RegExp(`^# ${label} (\\d+)`, 'm').exec(out) || [])[1] || 0);
+    return { status: r.status, tests: num('tests'), pass: num('pass'), fail: num('fail'), out };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
-console.log(`\n${MUTANTS.length - survivors}/${MUTANTS.length} fix checks are guarded by a failing test.`);
-process.exit(survivors ? 1 : 0);
+
+// Control run: the unchanged copy must pass. Otherwise a broken copy (a missing
+// node_modules link, say) would make every mutant look caught.
+const control = runTests(null);
+if (control.status !== 0 || control.fail !== 0 || control.tests === 0) {
+  console.error('Control run failed: the unchanged copy does not pass its tests, so mutant results would mean nothing.');
+  console.error(control.out.split('\n').slice(-30).join('\n'));
+  process.exit(2);
+}
+console.log(`control  unchanged copy: ${control.pass}/${control.tests} tests pass\n`);
+
+// A mutant counts as caught only when the suite ran and at least one test failed.
+let survivors = 0;
+let errors = 0;
+for (const m of MUTANTS) {
+  const r = runTests(m);
+  const caught = r.status !== 0 && r.fail > 0;
+  const crashed = r.status !== 0 && r.fail === 0;
+  if (crashed) errors++;
+  else if (!caught) survivors++;
+  const label = caught ? 'killed  ' : crashed ? 'ERROR   ' : 'SURVIVED';
+  console.log(`${label} ${m.id.padEnd(4)} ${m.finding}  ${m.what}${caught ? `  (${r.fail} failing)` : ''}`);
+}
+const caughtCount = MUTANTS.length - survivors - errors;
+console.log(`\n${caughtCount}/${MUTANTS.length} fix checks are guarded by a failing test.`);
+if (errors) console.log(`${errors} mutant(s) crashed the run without a failing test; treat them as not proven.`);
+process.exit(survivors || errors ? 1 : 0);

@@ -375,11 +375,11 @@ are still rejected when expired, missing an expiry, issued for another
 environment, labeled with another algorithm, edited, malformed or issued for a
 user who does not exist.
 
-The test suite was itself checked. A script (`npm run mutants`) removes each of
-the 21 security checks added by the fixes, one at a time, and runs the tests
-again. Every removal makes at least one test fail. A passing retest therefore
-means each of those 21 checks is in place. The list of checks is in
-Appendix B.
+The test suite was itself checked. A script (`npm run mutants`) first runs the
+tests on an unchanged copy of the code and stops unless they all pass. It then
+removes each of the 21 checks listed in Appendix B, one at a time, and runs the
+tests again. Every removal makes at least one test fail. A passing retest
+therefore means each of those 21 checks is in place.
 
 # 6. Recommendations beyond the findings
 
@@ -429,7 +429,9 @@ npm run poc:fixed   # same exploits against the fixed build
 | F-07 | Same reset answer for an unknown email | Test fails |
 
 The timing difference noted in F-07 and the missing rate limiting are not
-covered by these checks, as stated in their findings.
+covered by these checks, as stated in their findings. Storing reset tokens as
+SHA-256 hashes (F-04) is also left out of the list, because it cannot be
+observed through the API; it was confirmed by reading the code.
 
 # Resumo em português
 
