@@ -367,12 +367,15 @@ exploit scripts.
 Regression checks confirmed that admins can still manage their own
 organization, the emailed reset token works exactly once and expires after 15
 minutes, role changes apply to existing sessions, and correctly signed tokens
-are still rejected when expired, issued for another environment or labeled with
-another algorithm.
+are still rejected when expired, missing an expiry, issued for another
+environment, labeled with another algorithm, edited, malformed or issued for a
+user who does not exist.
 
-Each fix was also checked against the test suite itself: removing any one fix
-line from the code makes at least one test fail, so a passing retest means every
-fix is in place.
+The test suite was itself checked. A script (`npm run mutants`) removes each of
+the 19 security checks added by the fixes, one at a time, and runs the tests
+again. Every removal makes at least one test fail. A passing retest therefore
+means each of those 19 checks is in place. The list of checks is in
+Appendix B.
 
 # 6. Recommendations beyond the findings
 
@@ -389,10 +392,38 @@ fix is in place.
 
 ```bash
 npm install
-npm test            # 18 tests, all exploits proven and all fixes verified
+npm test            # 21 tests, all exploits proven and all fixes verified
+npm run mutants     # removes each fix check in turn; a test must fail each time
 npm run poc         # evidence against the original build
 npm run poc:fixed   # same exploits against the fixed build
 ```
+
+# Appendix B. Fix checks guarded by the tests
+
+| Finding | Check removed by the script | Result |
+|---|---|---|
+| F-01 | Token must have exactly three parts | Test fails |
+| F-01 | Only the HS256 algorithm is accepted | Test fails |
+| F-01 | Header type must be JWT | Test fails |
+| F-01 | Signature must match | Test fails |
+| F-01 | Expiry claim is required | Test fails |
+| F-01 | Expired tokens are refused | Test fails |
+| F-01 | Organization and role are loaded from the database | Test fails |
+| F-01 | Tokens for users who do not exist are refused | Test fails |
+| F-02 | Role change requires the same organization | Test fails |
+| F-02 | Role change requires an admin | Test fails |
+| F-03 | Invoice lookup is limited to the caller's organization | Test fails |
+| F-04 | Reset token is random | Test fails |
+| F-04 | Reset token works only once | Test fails |
+| F-04 | Reset token expires after 15 minutes | Test fails |
+| F-05 | Access is checked before the cache is read | Test fails |
+| F-06 | Audience must match the environment | Test fails |
+| F-06 | No shared default secret | Test fails |
+| F-07 | Same login message for an unknown email | Test fails |
+| F-07 | Same reset answer for an unknown email | Test fails |
+
+The timing difference noted in F-07 and the missing rate limiting are not
+covered by these checks, as stated in their findings.
 
 # Resumo em português
 
@@ -410,4 +441,5 @@ de receita pelo cache (F-05) e descobrir quais e-mails têm conta (F-07).
 
 Todas as correções foram aplicadas e retestadas em 11 de dezembro de 2026: os
 sete ataques são bloqueados no código corrigido, e o uso normal continua
-funcionando.
+funcionando. Os testes também foram conferidos: apagar qualquer uma das 19
+checagens de segurança das correções faz algum teste falhar.

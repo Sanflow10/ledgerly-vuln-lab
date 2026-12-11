@@ -9,7 +9,8 @@
     "start:fixed": "node src/index.js --fixed",
     "poc": "node exploits/poc.js",
     "poc:fixed": "node exploits/poc.js --fixed",
-    "test": "node --test"
+    "test": "node --test",
+    "mutants": "node scripts/mutation-check.js"
   },
   "engines": {
     "node": ">=20"
