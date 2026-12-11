@@ -2,7 +2,8 @@
 // The fixes must not break normal use. These run against the fixed build only.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { startLab, api, login } = require('../exploits/lib');
+const { startLab, api, login, b64json } = require('../exploits/lib');
+const tokens = require('../src/tokens');
 
 test('fixed build: normal flows still work', async (t) => {
   const lab = await startLab('fixed');
@@ -52,17 +53,35 @@ test('fixed build: password reset works once, through the emailed token', async 
   assert.equal((await api(prod, 'POST', '/api/password-reset/confirm', { body })).status, 400, 'token is single use');
 });
 
-test('fixed build: tokens with edited claims (role, expiry) are rejected', async (t) => {
+test('fixed build: password reset tokens expire after 15 minutes', async (t) => {
   const lab = await startLab('fixed');
   t.after(() => lab.close());
+  const { prod, prodApp } = lab;
+
+  await api(prod, 'POST', '/api/password-reset/request', { body: { email: 'bob@acme.test' } });
+  const { token } = prodApp.locals.store.outbox.at(-1);
+  for (const entry of prodApp.locals.store.resets.values()) entry.expires = Date.now() - 1; // 15 minutes later
+  const r = await api(prod, 'POST', '/api/password-reset/confirm', { body: { token, newPassword: 'bob-New-Pass-2026' } });
+  assert.equal(r.status, 400, 'an expired reset token is refused');
+});
+
+// These tokens carry a valid signature, so only the claim checks can reject them.
+test('fixed build: correctly signed tokens are still checked for expiry, audience and algorithm', async (t) => {
+  const secret = 'known-test-secret';
+  const lab = await startLab('fixed', { secret });
+  t.after(() => lab.close());
   const { prod } = lab;
+  const me = (token) => api(prod, 'GET', '/api/me', { token }).then((r) => r.status);
+  const claims = { sub: 'u_bob', email: 'bob@acme.test', org: 'org_acme', role: 'member' };
 
-  const bob = await login(prod, 'bob@acme.test', 'bob-Pass-2026');
-  const [h, p, s] = bob.split('.');
-  const claims = JSON.parse(Buffer.from(p, 'base64url').toString());
-  const tampered = Buffer.from(JSON.stringify({ ...claims, role: 'admin' })).toString('base64url');
-  assert.equal((await api(prod, 'GET', '/api/me', { token: `${h}.${tampered}.${s}` })).status, 401);
+  assert.equal(await me(tokens.sign({ ...claims, aud: 'production' }, secret)), 200, 'control: a good token works');
+  assert.equal(await me(tokens.sign({ ...claims, aud: 'production' }, secret, -60)), 401, 'expired');
+  assert.equal(await me(tokens.sign({ ...claims, aud: 'staging' }, secret)), 401, 'wrong audience');
 
-  const expired = Buffer.from(JSON.stringify({ ...claims, exp: 1 })).toString('base64url');
-  assert.equal((await api(prod, 'GET', '/api/me', { token: `${h}.${expired}.${s}` })).status, 401);
+  // Same HMAC, but the header claims another algorithm.
+  const good = tokens.sign({ ...claims, aud: 'production' }, secret);
+  const body = good.split('.')[1];
+  const header = b64json({ alg: 'HS512', typ: 'JWT' });
+  const sig = require('node:crypto').createHmac('sha256', secret).update(`${header}.${body}`).digest('base64url');
+  assert.equal(await me(`${header}.${body}.${sig}`), 401, 'unexpected algorithm');
 });

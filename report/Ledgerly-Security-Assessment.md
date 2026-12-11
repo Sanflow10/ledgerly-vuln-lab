@@ -10,7 +10,7 @@ date: "11 December 2026"
 | **Target** | Ledgerly REST API v1.0.0, production and staging instances |
 | **Assessment type** | Grey-box review: source code plus authenticated testing |
 | **Focus** | Authentication, session handling, authorization, multi-tenant isolation |
-| **Test window** | 8 to 11 December 2026 |
+| **Engagement** | Lab exercise, December 2026 |
 | **Prepared by** | Esmael, independent security researcher |
 | **Status** | Final, retest complete |
 
@@ -228,8 +228,11 @@ shared secret remains.
 - Rotate the current production secret, which invalidates all existing tokens.
 
 **Fix applied.** No default secret, separate secret per environment, `aud`
-checked against the running environment. Retest: staging token returns `401`
-in production.
+checked against the running environment. Retest: the staging token returns
+`401` in production, including when both environments are deliberately given
+the same secret, so the audience check is proven on its own and not only the
+signature. The impersonation helper stays on staging as an accepted risk, on
+the condition that staging is not reachable from the internet.
 
 ## F-02 Missing authorization on role change
 
@@ -362,8 +365,14 @@ exploit scripts.
 | F-07 | Exploited | Identical responses | Fixed, timing residual noted |
 
 Regression checks confirmed that admins can still manage their own
-organization, the emailed reset token works exactly once, role changes apply to
-existing sessions, and tampered tokens are rejected.
+organization, the emailed reset token works exactly once and expires after 15
+minutes, role changes apply to existing sessions, and correctly signed tokens
+are still rejected when expired, issued for another environment or labeled with
+another algorithm.
+
+Each fix was also checked against the test suite itself: removing any one fix
+line from the code makes at least one test fail, so a passing retest means every
+fix is in place.
 
 # 6. Recommendations beyond the findings
 
@@ -380,7 +389,7 @@ existing sessions, and tampered tokens are rejected.
 
 ```bash
 npm install
-npm test            # 17 tests, all exploits proven and all fixes verified
+npm test            # 18 tests, all exploits proven and all fixes verified
 npm run poc         # evidence against the original build
 npm run poc:fixed   # same exploits against the fixed build
 ```

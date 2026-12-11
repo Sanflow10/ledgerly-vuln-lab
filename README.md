@@ -16,7 +16,7 @@ Requires Node.js 20 or newer.
 
 ```bash
 npm install
-npm test            # 17 tests: every exploit works on the vulnerable build and fails on the fixed one
+npm test            # 18 tests: every exploit works on the vulnerable build and fails on the fixed one
 npm run poc         # prints the evidence for each exploit (vulnerable build)
 npm run poc:fixed   # same exploits against the fixed build: 0/7 succeed
 npm start           # vulnerable API: production on :3000, staging on :3001
