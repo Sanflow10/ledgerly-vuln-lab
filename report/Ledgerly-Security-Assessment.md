@@ -11,7 +11,7 @@ date: "11 December 2026"
 | **Assessment type** | Grey-box review: source code plus authenticated testing |
 | **Focus** | Authentication, session handling, authorization, multi-tenant isolation |
 | **Test window** | 8 to 11 December 2026 |
-| **Prepared by** | [Auditor name] |
+| **Prepared by** | Esmael, independent security researcher |
 | **Status** | Final, retest complete |
 
 > This is a sample deliverable produced against an intentionally vulnerable lab
