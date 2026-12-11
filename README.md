@@ -1,5 +1,7 @@
 # Ledgerly vulnerable lab
 
+[![tests](https://github.com/Sanflow10/ledgerly-vuln-lab/actions/workflows/test.yml/badge.svg)](https://github.com/Sanflow10/ledgerly-vuln-lab/actions/workflows/test.yml)
+
 > **WARNING: this application is intentionally vulnerable.**
 > It contains planted authentication and authorization flaws for security
 > testing practice. Run it only on your own machine. It binds to `127.0.0.1`;
